@@ -6,7 +6,7 @@ import yfinance as yf
 
 TOKEN = os.environ["TOKEN"].strip()
 CHAT_ID = os.environ["CHAT_ID"].strip()
-SEMBOLLER = {"GC=F": "ALTIN", "NQ=F": "NASDAQ"}
+SEMBOLLER = {"GC=F": "ALTIN", "NQ=F": "NASDAQ", "ES=F": "S&P 500", "BTC-USD": "BITCOIN", "ETH-USD": "ETHEREUM"}
 DOSYA = "durum.json"
 
 
