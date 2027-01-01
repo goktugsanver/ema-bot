@@ -27,25 +27,30 @@ if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
     gonder("Bulut botu çalışıyor ✅")
 
 for sembol, ad in SEMBOLLER.items():
-    df = yf.Ticker(sembol).history(period="3mo", interval="1h")
+    df = yf.Ticker(sembol).history(period="5d", interval="5m")
     if df.empty:
         print(ad, "için veri yok")
         continue
     # Kapanmamış mumu at
-    if df.index[-1] + pd.Timedelta("1h") > pd.Timestamp.now(tz=df.index.tz):
+    if df.index[-1] + pd.Timedelta("5min") > pd.Timestamp.now(tz=df.index.tz):
         df = df.iloc[:-1]
     fark = (df["Close"].ewm(span=9, adjust=False).mean()
             - df["Close"].ewm(span=20, adjust=False).mean())
-    if fark.iloc[-2] <= 0 < fark.iloc[-1]:
-        sinyal = "🟢 EMA 9, EMA 20'yi YUKARI kesti"
-    elif fark.iloc[-2] >= 0 > fark.iloc[-1]:
-        sinyal = "🔴 EMA 9, EMA 20'yi AŞAĞI kesti"
-    else:
+    # GitHub gecikirse diye son 12 mumda (1 saat) en yeni kesişimi ara
+    yukari = (fark > 0) & (fark.shift() <= 0)
+    asagi = (fark < 0) & (fark.shift() >= 0)
+    son = df.index[-12:]
+    kesisimler = son[(yukari | asagi).loc[son]]
+    if len(kesisimler) == 0:
         print(ad, "kesişim yok")
         continue
-    mum = str(df.index[-1])
+    zaman = kesisimler[-1]
+    sinyal = ("🟢 EMA 9, EMA 20'yi YUKARI kesti" if yukari.loc[zaman]
+              else "🔴 EMA 9, EMA 20'yi AŞAĞI kesti")
+    mum = str(zaman)
     if durum.get(sembol) != mum:
-        gonder(f"{ad} (1 saatlik)\n{sinyal}\nFiyat: {df['Close'].iloc[-1]:.2f}\nMum: {mum[:16]}")
+        saat = zaman.tz_convert("Europe/Istanbul")
+        gonder(f"{ad} (5 dakikalık)\n{sinyal}\nFiyat: {df['Close'].loc[zaman]:.2f}\nMum: {saat:%d.%m %H:%M}")
         durum[sembol] = mum
         with open(DOSYA, "w") as f:
             json.dump(durum, f)
